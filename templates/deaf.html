@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Deaf Mode — Sign Speak</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.2.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/handpose@0.0.7/dist/handpose.min.js"></script>
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    :root{--bg:#030712;--surface:#0f172a;--surface2:#1e293b;--cyan:#22d3ee;--lime:#a3e635;--text:#f1f5f9;--muted:#64748b;--border:#1e293b}
+    body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(34,211,238,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.03) 1px,transparent 1px);background-size:50px 50px;pointer-events:none}
+    nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:0 40px;height:65px;display:flex;align-items:center;justify-content:space-between;background:rgba(3,7,18,.9);backdrop-filter:blur(20px);border-bottom:1px solid rgba(34,211,238,.1)}
+    .nav-logo{font-family:'Space Mono',monospace;font-size:1.2rem;color:var(--cyan)}
+    .nav-logo span{color:var(--lime)}
+    .nav-links a{padding:6px 16px;border-radius:6px;font-size:.85rem;color:var(--muted);text-decoration:none;border:1px solid rgba(34,211,238,.2)}
+    .main{padding:85px 24px 40px;max-width:1100px;margin:0 auto}
+    .page-header{margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+    .page-header h1{font-size:1.6rem;font-weight:700;color:var(--cyan)}
+    .lang-badge{background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.2);color:var(--cyan);padding:6px 14px;border-radius:20px;font-size:.8rem;font-weight:600}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .cam-card{background:var(--surface);border:1px solid rgba(34,211,238,.15);border-radius:20px;overflow:hidden}
+    .cam-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+    .cam-header h3{font-size:.9rem;font-weight:600;display:flex;align-items:center;gap:8px}
+    .live-dot{width:8px;height:8px;border-radius:50%;background:#ef4444;animation:blink 1s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+    .video-wrap{position:relative;background:#000}
+    video{width:100%;display:block;min-height:260px}
+    canvas#overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+    .cam-footer{padding:14px 20px;display:flex;gap:10px;flex-wrap:wrap}
+    .gesture-card{background:var(--surface);border:1px solid rgba(163,230,53,.15);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px}
+    .detected-letter{font-family:'Space Mono',monospace;font-size:6rem;font-weight:700;color:var(--cyan);text-align:center;line-height:1;min-height:110px;display:flex;align-items:center;justify-content:center;background:rgba(34,211,238,.05);border-radius:14px;border:1px solid rgba(34,211,238,.1);transition:all .2s}
+    .detected-letter.flash{background:rgba(163,230,53,.15);border-color:var(--lime)}
+    .progress-wrap{background:var(--surface2);border-radius:10px;height:10px;overflow:hidden}
+    .progress-fill{height:10px;background:linear-gradient(90deg,#22d3ee,#a3e635);border-radius:10px;width:0%;transition:width .15s}
+    .status-msg{font-size:.82rem;font-weight:600;text-align:center;min-height:20px;color:var(--lime)}
+    .message-box{font-family:'Space Mono',monospace;font-size:1.8rem;font-weight:700;color:var(--cyan);text-align:center;min-height:70px;display:flex;align-items:center;justify-content:center;background:rgba(34,211,238,.05);border-radius:12px;padding:12px;letter-spacing:6px;word-break:break-all;border:1px solid rgba(34,211,238,.1)}
+    .phrases-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:20px;grid-column:1/-1}
+    .phrases-card h3{font-size:.9rem;font-weight:600;margin-bottom:14px;color:var(--muted)}
+    .phrases-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .phrase-btn{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 10px;text-align:center;cursor:pointer;transition:all .2s;color:var(--text)}
+    .phrase-btn:hover{border-color:var(--cyan);background:rgba(34,211,238,.05);color:var(--cyan)}
+    .phrase-btn .p-icon{font-size:1.5rem;margin-bottom:4px}
+    .phrase-btn .p-text{font-size:.75rem;color:var(--muted);font-weight:600}
+    .history-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:20px;grid-column:1/-1}
+    .history-card h3{font-size:.9rem;font-weight:600;margin-bottom:14px;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+    .history-list{display:flex;flex-direction:column;gap:8px;max-height:180px;overflow-y:auto}
+    .history-item{background:var(--surface2);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:.85rem}
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:10px;font-size:.82rem;font-weight:600;border:none;cursor:pointer;transition:all .2s;font-family:'Space Grotesk',sans-serif}
+    .btn-cyan{background:linear-gradient(135deg,#22d3ee,#06b6d4);color:#030712}
+    .btn-lime{background:linear-gradient(135deg,#a3e635,#84cc16);color:#030712}
+    .btn-ghost{background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--border)}
+    .btn-red{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;box-shadow:0 4px 16px rgba(239,68,68,.3)}
+    .btn-clear{background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.2);font-size:.75rem;padding:6px 12px}
+    .loading-msg{text-align:center;padding:20px;color:var(--muted);font-size:.85rem}
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <nav>
+    <div class="nav-logo">Sign<span>Speak</span></div>
+    <div class="nav-links"><a href="/">← Back</a></div>
+  </nav>
+
+  <div class="main">
+    <div class="page-header">
+      <h1>🤟 Deaf / Mute Mode</h1>
+      <div class="lang-badge">📍 {{ location }} · 🗣️ {{ lang_info.name }}</div>
+    </div>
+
+    <div class="grid">
+      <!-- Camera -->
+      <div class="cam-card">
+        <div class="cam-header">
+          <h3><div class="live-dot"></div> Live Camera</h3>
+          <button class="btn btn-ghost" onclick="toggleCam()" id="camBtn">▶ Start Camera</button>
+        </div>
+        <div class="video-wrap">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+        </div>
+        <div class="cam-footer">
+          <button class="btn btn-ghost" onclick="deleteLast()">⌫ Delete</button>
+          <button class="btn btn-ghost" onclick="clearAll()">🗑️ Clear</button>
+          <button class="btn btn-red" onclick="triggerSOS()">🆘 SOS</button>
+        </div>
+        <div class="loading-msg" id="loadingMsg">Click "Start Camera" to begin</div>
+      </div>
+
+      <!-- Gesture Output -->
+      <div class="gesture-card">
+        <div style="font-size:.85rem;font-weight:600;color:var(--muted)">🔍 Detected Gesture</div>
+        <div class="detected-letter" id="detectedLetter">—</div>
+        <div class="progress-wrap">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="status-msg" id="statusMsg">Show your hand to the camera</div>
+
+        <div style="font-size:.85rem;font-weight:600;color:var(--muted)">📝 Your Message</div>
+        <div class="message-box" id="messageBox">_</div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-cyan" onclick="speakMsg()">🔊 Speak</button>
+          <button class="btn btn-lime" onclick="saveHistory()">💾 Save</button>
+        </div>
+        <div style="font-size:.78rem;color:var(--muted)">Language: <strong style="color:var(--cyan)">{{ lang_info.name }}</strong></div>
+      </div>
+
+      <!-- Quick Phrases -->
+      <div class="phrases-card">
+        <h3>⚡ Quick Phrases — tap to speak instantly</h3>
+        <div class="phrases-grid">
+          {% for phrase in common_phrases %}
+          <div class="phrase-btn" onclick="usePhrase('{{ phrase.text }}')">
+            <div class="p-icon">{{ phrase.icon }}</div>
+            <div class="p-text">{{ phrase.text }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="history-card">
+        <h3>📜 Conversation History
+          <button class="btn btn-clear" onclick="clearHistory()">Clear</button>
+        </h3>
+        <div class="history-list" id="historyList">
+          <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:16px">No history yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let model = null;
+    let stream = null;
+    let camActive = false;
+    let animFrame = null;
+    let message = '';
+    let holdCount = 0;
+    let lastGesture = null;
+    const HOLD_NEEDED = 8; // ~2.4 seconds at ~3fps
+
+    // Load TF handpose model
+    async function loadModel() {
+      document.getElementById('loadingMsg').textContent = '⏳ Loading hand detection model...';
+      try {
+        model = await handpose.load();
+        document.getElementById('loadingMsg').textContent = '✅ Model ready! Click Start Camera.';
+      } catch(e) {
+        document.getElementById('loadingMsg').textContent = '❌ Model failed to load. Check internet connection.';
+      }
+    }
+    loadModel();
+
+    async function toggleCam() {
+      if (!camActive) {
+        if (!model) { alert('Model still loading. Please wait!'); return; }
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({video: {width:640,height:480}});
+          const video = document.getElementById('video');
+          video.srcObject = stream;
+          await video.play();
+          camActive = true;
+          document.getElementById('camBtn').textContent = '⏹ Stop';
+          document.getElementById('loadingMsg').textContent = '🟢 Camera active — show hand gesture';
+          detectLoop();
+        } catch(e) {
+          document.getElementById('loadingMsg').textContent = '❌ Camera access denied. Please allow camera permission.';
+        }
+      } else {
+        camActive = false;
+        if (animFrame) cancelAnimationFrame(animFrame);
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        document.getElementById('camBtn').textContent = '▶ Start Camera';
+        document.getElementById('loadingMsg').textContent = 'Camera stopped.';
+        document.getElementById('progressFill').style.width = '0%';
+      }
+    }
+
+    async function detectLoop() {
+      if (!camActive) return;
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('overlay');
+      const ctx = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      try {
+        const predictions = await model.estimateHands(video);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (predictions.length > 0) {
+          const hand = predictions[0];
+          drawHand(ctx, hand.landmarks);
+          const gesture = recognizeGesture(hand.landmarks);
+
+          document.getElementById('detectedLetter').textContent = gesture || '?';
+
+          if (gesture && gesture !== '?') {
+            if (gesture === lastGesture) {
+              holdCount++;
+              const pct = Math.min((holdCount / HOLD_NEEDED) * 100, 100);
+              document.getElementById('progressFill').style.width = pct + '%';
+              document.getElementById('statusMsg').textContent = `Hold "${gesture}"... ${Math.round(pct)}%`;
+
+              if (holdCount >= HOLD_NEEDED) {
+                addLetter(gesture);
+                holdCount = 0;
+                lastGesture = null;
+                document.getElementById('progressFill').style.width = '0%';
+                const el = document.getElementById('detectedLetter');
+                el.classList.add('flash');
+                setTimeout(() => el.classList.remove('flash'), 400);
+              }
+            } else {
+              lastGesture = gesture;
+              holdCount = 1;
+              document.getElementById('progressFill').style.width = '10%';
+              document.getElementById('statusMsg').textContent = `Detected "${gesture}" — hold steady to add`;
+            }
+          } else {
+            document.getElementById('statusMsg').textContent = '⚠️ Unclear — adjust hand position';
+            holdCount = 0;
+            lastGesture = null;
+            document.getElementById('progressFill').style.width = '0%';
+          }
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          document.getElementById('detectedLetter').textContent = '🤲';
+          document.getElementById('statusMsg').textContent = '👋 Show your hand to the camera';
+          holdCount = 0;
+          lastGesture = null;
+          document.getElementById('progressFill').style.width = '0%';
+        }
+      } catch(e) {
+        console.error('Detection error:', e);
+      }
+
+      animFrame = requestAnimationFrame(detectLoop);
+    }
+
+    function drawHand(ctx, landmarks) {
+      // Draw connections
+      const connections = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
+      connections.forEach(([a,b]) => {
+        ctx.beginPath();
+        ctx.moveTo(landmarks[a][0], landmarks[a][1]);
+        ctx.lineTo(landmarks[b][0], landmarks[b][1]);
+        ctx.stroke();
+      });
+      // Draw joints
+      landmarks.forEach(pt => {
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 4, 0, Math.PI*2);
+        ctx.fillStyle = '#a3e635';
+        ctx.fill();
+      });
+    }
+
+    function recognizeGesture(lm) {
+      // lm[i] = [x, y, z] for each landmark
+      // Fingertips: thumb=4, index=8, middle=12, ring=16, pinky=20
+      // MCP joints: index=5, middle=9, ring=13, pinky=17
+
+      const fingerUp = (tip, mcp) => lm[tip][1] < lm[mcp][1] - 20;
+
+      const indexUp  = fingerUp(8,  5);
+      const middleUp = fingerUp(12, 9);
+      const ringUp   = fingerUp(16, 13);
+      const pinkyUp  = fingerUp(20, 17);
+      const thumbOut = Math.abs(lm[4][0] - lm[3][0]) > 30;
+
+      const count = [indexUp, middleUp, ringUp, pinkyUp].filter(Boolean).length;
+
+      if (count === 0 && thumbOut) return 'A';
+      if (count === 0 && !thumbOut) return 'S';
+      if (count === 4) return 'B';
+      if (indexUp && middleUp && !ringUp && !pinkyUp) return 'V';
+      if (indexUp && !middleUp && !ringUp && !pinkyUp) return 'D';
+      if (!indexUp && !middleUp && !ringUp && pinkyUp) return 'I';
+      if (indexUp && !middleUp && !ringUp && pinkyUp) return 'Y';
+      if (count === 3 && indexUp && middleUp && ringUp) return 'W';
+      if (count === 2 && middleUp && ringUp) return 'H';
+      if (count === 2 && ringUp && pinkyUp) return 'U';
+      return '?';
+    }
+
+    function addLetter(letter) {
+      message += letter;
+      document.getElementById('messageBox').textContent = message || '_';
+    }
+
+    function deleteLast() {
+      message = message.slice(0, -1);
+      document.getElementById('messageBox').textContent = message || '_';
+    }
+
+    function clearAll() {
+      message = '';
+      holdCount = 0;
+      lastGesture = null;
+      document.getElementById('messageBox').textContent = '_';
+      document.getElementById('detectedLetter').textContent = '—';
+      document.getElementById('progressFill').style.width = '0%';
+      document.getElementById('statusMsg').textContent = 'Cleared! Show a gesture.';
+    }
+
+    function speakMsg() {
+      if (message) {
+        fetch('/speak', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text: message})});
+        document.getElementById('statusMsg').textContent = '🔊 Speaking: ' + message;
+      }
+    }
+
+    function usePhrase(text) {
+      message = text;
+      document.getElementById('messageBox').textContent = message;
+      fetch('/speak', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text})});
+      pushHistory(text, 'deaf');
+    }
+
+    function saveHistory() {
+      if (message) pushHistory(message, 'deaf');
+    }
+
+    function pushHistory(text, mode) {
+      fetch('/add_to_history', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, mode})}).then(() => loadHistory());
+    }
+
+    function loadHistory() {
+      fetch('/get_history').then(r => r.json()).then(data => {
+        const list = document.getElementById('historyList');
+        if (!data.length) { list.innerHTML = '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:16px">No history yet.</div>'; return; }
+        list.innerHTML = data.map(d => `<div class="history-item"><span>${d.icon}</span><span style="flex:1">${d.text}</span><span style="font-size:.72rem;color:var(--muted)">${d.time}</span></div>`).join('');
+        list.scrollTop = list.scrollHeight;
+      });
+    }
+
+    function clearHistory() {
+      fetch('/clear_history', {method:'POST'}).then(() => loadHistory());
+    }
+
+    function triggerSOS() {
+      const msg = 'Emergency! I need help immediately!';
+      message = msg;
+      document.getElementById('messageBox').textContent = msg;
+      fetch('/speak', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text: msg})});
+      pushHistory(msg, 'deaf');
+      alert('🆘 SOS Activated!');
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

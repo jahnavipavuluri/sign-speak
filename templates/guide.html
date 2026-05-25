@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gesture Guide — Sign Speak</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Space Grotesk',sans-serif;background:#030712;color:#f1f5f9;min-height:100vh}
+    .bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(167,139,250,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(167,139,250,.03) 1px,transparent 1px);background-size:50px 50px;pointer-events:none}
+    nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:0 40px;height:65px;display:flex;align-items:center;justify-content:space-between;background:rgba(3,7,18,.9);backdrop-filter:blur(20px);border-bottom:1px solid rgba(167,139,250,.1)}
+    .nav-logo{font-family:'Space Mono',monospace;font-size:1.2rem;color:#22d3ee}
+    .nav-logo span{color:#a3e635}
+    .nav-links a{padding:6px 16px;border-radius:6px;font-size:.85rem;color:#64748b;text-decoration:none;border:1px solid rgba(167,139,250,.2)}
+    .container{max-width:900px;margin:0 auto;padding:85px 24px 48px}
+    .page-hero{text-align:center;margin-bottom:48px}
+    .page-hero h1{font-size:2rem;font-weight:700;color:#a78bfa;margin-bottom:8px}
+    .page-hero p{color:#64748b;font-size:.9rem}
+    .alphabet-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+    .letter-card{background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:20px 12px;text-align:center;transition:all .2s;cursor:pointer}
+    .letter-card:hover{border-color:#a78bfa;background:rgba(167,139,250,.05);transform:translateY(-3px);box-shadow:0 8px 24px rgba(167,139,250,.15)}
+    .letter-emoji{font-size:2.2rem;margin-bottom:8px}
+    .letter-char{font-family:'Space Mono',monospace;font-size:1.4rem;font-weight:700;color:#a78bfa;margin-bottom:4px}
+    .letter-desc{font-size:.68rem;color:#64748b;line-height:1.4}
+    .tips-section{margin-top:40px;background:#0f172a;border:1px solid #1e293b;border-radius:20px;padding:28px}
+    .tips-section h2{font-size:1rem;font-weight:600;color:#a78bfa;margin-bottom:16px}
+    .tips-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .tip-item{background:#1e293b;border-radius:12px;padding:14px;font-size:.82rem;color:#94a3b8;display:flex;align-items:flex-start;gap:10px;line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <nav>
+    <div class="nav-logo">Sign<span>Speak</span></div>
+    <div class="nav-links"><a href="/">← Back</a></div>
+  </nav>
+  <div class="container">
+    <div class="page-hero">
+      <h1>🤟 ASL Gesture Guide</h1>
+      <p>Learn the American Sign Language alphabet used by Sign Speak for real-time detection.</p>
+    </div>
+    <div class="alphabet-grid">
+      {% for letter, emoji in sign_images.items() %}
+      <div class="letter-card">
+        <div class="letter-emoji">{{ emoji }}</div>
+        <div class="letter-char">{{ letter }}</div>
+        <div class="letter-desc">{{ gesture_map.get(letter, 'Hand position for ' + letter) }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="tips-section">
+      <h2>💡 Tips for Better Detection</h2>
+      <div class="tips-grid">
+        <div class="tip-item">💡 <span>Ensure good lighting — face a window or lamp for best results.</span></div>
+        <div class="tip-item">📷 <span>Keep your hand centered in the camera frame at all times.</span></div>
+        <div class="tip-item">🖐️ <span>Hold each gesture steady for at least 1 second before capturing.</span></div>
+        <div class="tip-item">🎯 <span>Keep hand against a plain background for accurate detection.</span></div>
+        <div class="tip-item">↔️ <span>Maintain 30-60cm distance from camera for best results.</span></div>
+        <div class="tip-item">🔄 <span>Practice each letter multiple times to build muscle memory.</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
