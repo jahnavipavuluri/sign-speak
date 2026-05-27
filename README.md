@@ -66,11 +66,23 @@ sign-speak/
     ├── normal.html         # Normal person mode
     └── guide.html          # ASL gesture guide
 ```
+## 📸 Screenshots
 
+**Home Page**  
+![Home Page](screenshots/screenshot-1.png)
+
+**Deaf / Mute Mode**  
+![Deaf Mode](screenshots/screenshot-4.png)
+
+**Normal Person Mode**  
+![Normal Mode](screenshots/screenshot-3.png)
+
+**Features & Communication Section**  
+![Features Section](screenshots/screenshot-2.png)
 ---
 
 ## 👩‍💻 Developed By
 
 **Pavuluri Jahnavi**  
-B.Tech CSE — KKR & KSR Institute of Technology and Sciences  
+
 GitHub: [github.com/jahnavipavuluri](https://github.com/jahnavipavuluri)
